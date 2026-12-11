@@ -1,0 +1,12 @@
+{
+  "name": "amer-karim-mistake-log",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mistake log: keep the questions you got wrong, tag them by topic, mark them fixed and see the weak topics, by Amer Karim",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "author": "Amer Karim"
+}

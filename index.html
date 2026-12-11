@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amer Karim — Mistake Log</title>
+<style>
+:root{--ink:#13212c;--muted:#5b7085;--line:#d8e1e8;--bg:#f5f8fa;--accent:#0b6f9c;--warn:#a3231b;--ok:#1c7c54}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+header{background:var(--ink);color:#fff;padding:18px 20px}
+header h1{margin:0;font-size:1.25rem}
+header p{margin:4px 0 0;color:#b9cddc;font-size:.9rem}
+main{max-width:960px;margin:0 auto;padding:18px}
+section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+h2{margin:0 0 10px;font-size:1.05rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+label{display:block;font-weight:600;font-size:.88rem;margin-bottom:4px}
+input,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fbfdfe}
+textarea{min-height:70px;resize:vertical}
+.hint{color:var(--muted);font-size:.82rem;margin:6px 0 0}
+button{font:inherit;font-weight:600;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;margin:2px}
+button.alt{background:#5b7085}
+button.ok{background:var(--ok);padding:4px 10px;font-size:.85rem}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right;vertical-align:top}
+td.fixed{color:var(--muted);text-decoration:line-through}
+.err{color:var(--warn);font-weight:600}
+.badge{display:inline-block;background:#e8f1f7;border-radius:6px;padding:1px 8px;font-size:.85rem;margin-inline-start:6px}
+footer{color:var(--muted);font-size:.82rem;text-align:center;padding:8px 0 24px}
+</style>
+<header>
+  <h1>Amer Karim — Mistake Log</h1>
+  <p>سجل الأخطاء: اكتب السؤال اللي غلطت فيه وموضوعه، وعلّم لما تفهمه، وشوف أضعف المواضيع</p>
+</header>
+<main>
+<section>
+  <h2>1) ضيف خطأ</h2>
+  <div class="grid">
+    <div><label for="topic">الموضوع (مثال: كهربية)</label><input id="topic" placeholder="كهربية"></div>
+    <div><label for="question">السؤال</label><input id="question" placeholder="قانون أوم"></div>
+    <div><label for="right">الإجابة الصحيحة</label><input id="right" placeholder="V = I R"></div>
+    <div><label for="mine">اللي كتبته أنا</label><input id="mine" placeholder="V = I/R"></div>
+  </div>
+  <p style="margin-top:12px"><button onclick="addEntry()">ضيف</button></p>
+  <div id="aout"></div>
+</section>
+
+<section>
+  <h2>2) أضعف المواضيع</h2>
+  <div id="weak"></div>
+</section>
+
+<section>
+  <h2>3) السجل</h2>
+  <div id="log"></div>
+  <p style="margin-top:12px"><button class="alt" onclick="exportCsv()">نزّل CSV</button><button class="alt" onclick="clearAll()">امسح الكل</button></p>
+</section>
+
+<section>
+  <h2>4) استورد من CSV</h2>
+  <div class="grid">
+    <div><label for="csv">الصق محتوى الملف (topic,question,right,mine,fixed)</label><textarea id="csv"></textarea></div>
+  </div>
+  <p style="margin-top:12px"><button onclick="importCsv()">استورد</button></p>
+  <div id="iout"></div>
+</section>
+<footer>Amer Karim · سجل الأخطاء · السجل محفوظ في المتصفح على جهازك</footer>
+</main>
+<script src="lib.js"></script>
+<script>
+var KEY = 'amer-karim-mistake-log';
+var log = load();
+
+function load() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (!raw) return [];
+    var list = JSON.parse(raw);
+    return Array.isArray(list) ? list : [];
+  } catch (e) { return []; }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (e) {} }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function v(id) { return document.getElementById(id).value; }
+
+function render() {
+  var stats;
+  try { stats = Mistakes.stats(log); } catch (e) { stats = { total: 0, fixed: 0, open: 0, rate: null, topics: 0 }; }
+
+  var weak = '';
+  try {
+    var list = Mistakes.weakTopics(log, 3);
+    weak = list.length
+      ? '<table><tr><th>الموضوع</th><th>أخطاء</th><th>لسه مفتوحة</th><th>اتفهمت</th></tr>' + list.map(function (t) {
+          return '<tr><td>' + esc(t.topic) + '</td><td>' + t.total + '</td><td>' + t.open + '</td><td>' + t.fixed + '</td></tr>';
+        }).join('') + '</table>'
+      : '<p class="hint">مفيش أخطاء مفتوحة. لو ضفت أخطاء، أضعف المواضيع هتظهر هنا.</p>';
+  } catch (e) { weak = '<p class="hint">' + e.message + '</p>'; }
+  document.getElementById('weak').innerHTML = weak +
+    '<p class="hint">المجموع: ' + stats.total + ' · اتفهمت: ' + stats.fixed + ' · لسه مفتوحة: ' + stats.open +
+    ' · نسبة الإغلاق: ' + (stats.rate === null ? '-' : Math.round(stats.rate * 100) + '%') + '</p>';
+
+  var rows = log.map(function (e, i) {
+    return '<tr><td>' + esc(e.topic) + '</td><td class="' + (e.fixed ? 'fixed' : '') + '">' + esc(e.question) +
+      '</td><td>' + esc(e.right) + '</td><td>' + esc(e.mine || '-') + '</td><td>' +
+      (e.fixed ? '<span class="badge">اتفهم</span>' : '<button class="ok" onclick="markFixed(' + i + ')">فهمتها</button>') + '</td></tr>';
+  });
+  document.getElementById('log').innerHTML = rows.length
+    ? '<table><tr><th>الموضوع</th><th>السؤال</th><th>الإجابة الصحيحة</th><th>اللي كتبته</th><th></th></tr>' + rows.join('') + '</table>'
+    : '<p class="hint">السجل فاضي. ضيف أول خطأ من فوق.</p>';
+}
+
+function addEntry() {
+  try {
+    log = Mistakes.add(log, { topic: v('topic'), question: v('question'), right: v('right'), mine: v('mine') });
+    save();
+    ['topic', 'question', 'right', 'mine'].forEach(function (id) { document.getElementById(id).value = ''; });
+    document.getElementById('aout').innerHTML = '<p class="hint">اتضاف للسجل.</p>';
+    render();
+  } catch (e) { document.getElementById('aout').innerHTML = '<p class="err">' + e.message + '</p>'; }
+}
+function markFixed(i) {
+  try { log = Mistakes.markFixed(log, i, true); save(); render(); }
+  catch (e) { document.getElementById('aout').innerHTML = '<p class="err">' + e.message + '</p>'; }
+}
+function exportCsv() {
+  var blob = new Blob([Mistakes.toCsv(log)], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'amer-karim-mistake-log.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function clearAll() {
+  if (!confirm('تمسح كل السجل من المتصفح؟')) return;
+  log = []; save(); render();
+}
+function importCsv() {
+  try {
+    var parsed = Mistakes.parseCsv(v('csv'));
+    log = log.concat(parsed);
+    save(); render();
+    document.getElementById('iout').innerHTML = '<p class="hint">اتضاف ' + parsed.length + ' خطأ.</p>';
+  } catch (e) { document.getElementById('iout').innerHTML = '<p class="err">' + e.message + '</p>'; }
+}
+
+render();
+</script>
+</html>
